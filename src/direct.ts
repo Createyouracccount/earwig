@@ -233,7 +233,7 @@ const LET_GO_MS = 300;
 export class ProcessFamily {
   /** The process table is read at least this often, to know a process before it connects. */
   static readonly REFRESH_MS = 1000;
-  /** How long an ended process is remembered. Process ids are used again, but only after tens of thousands of others. */
+  /** How long an ended process is remembered. Process ids are used again only after tens of thousands of others, except on Windows: see `ended`. */
   static readonly FORGET_MS = 60_000;
 
   /** Members, ended ones included, with what the process table last said about them. */
@@ -242,18 +242,25 @@ export class ProcessFamily {
   private strangers = new Set<number>();
   /** Ids that were a member's and are another process's by now. */
   private readonly passedOn = new Set<number>();
+  /** Windows only: members that the process table did not have any more. */
+  private readonly gone = new Set<number>();
   private updatedAt = -Infinity;
   /** Whether any member still ran when the process table was read last. */
   alive = false;
 
-  /** `orphansNameParent`: a process still names its parent when that has ended, as on Windows. */
+  /** Windows is different: a process still names its parent when that has ended, and the id of one that has ended is soon another's. */
   constructor(
     private readonly clock: () => number = () => performance.now(),
-    private readonly orphansNameParent = false,
+    private readonly windows = false,
   ) {}
 
   has(pid: number, roots: readonly number[]): boolean {
     return this.rows.has(pid) || (roots.includes(pid) && !this.passedOn.has(pid));
+  }
+
+  /** Windows: this member had ended before, and a connection there always belongs to a running process, so whoever has one by this id is another. */
+  ended(pid: number): boolean {
+    return this.gone.has(pid);
   }
 
   /** The roots are included even before they were seen. */
@@ -262,12 +269,13 @@ export class ProcessFamily {
   }
 
   needsUpdate(pids: readonly number[], roots: readonly number[]): boolean {
-    return this.clock() - this.updatedAt >= ProcessFamily.REFRESH_MS || pids.some((pid) => !this.has(pid, roots) && !this.strangers.has(pid));
+    return this.clock() - this.updatedAt >= ProcessFamily.REFRESH_MS || pids.some((pid) => (this.has(pid, roots) ? this.windows : !this.strangers.has(pid)));
   }
 
   /** Makes this process a root: who was a stranger until now can be one of its children. */
   rooted(pid: number): void {
     this.passedOn.delete(pid);
+    this.gone.delete(pid);
     this.rows.delete(pid); // It may be another process than the member that had this number.
     this.updatedAt = -Infinity;
   }
@@ -297,12 +305,13 @@ export class ProcessFamily {
     // From every member that still runs, not only from the roots: a child stays one when its parent ends.
     const known = this.members(roots).map(({ pid }) => pid);
     const queue = known.filter((pid) => table.has(pid));
-    if (this.orphansNameParent) for (const pid of known) if (!table.has(pid)) queue.push(...(children.get(pid) ?? []));
+    if (this.windows) queue.push(...known.flatMap((pid) => this.orphansOf(pid, table, children)));
     const alive = new Set<number>();
     let grew = false;
     for (let pid = queue.pop(); pid !== undefined; pid = queue.pop()) {
       if (alive.has(pid) || pid === selfPid) continue;
       alive.add(pid);
+      this.gone.delete(pid);
       grew ||= !this.rows.has(pid);
       this.rows.set(pid, table.get(pid) as ProcRow);
       this.lastAlive.set(pid, now);
@@ -312,6 +321,18 @@ export class ProcessFamily {
     this.strangers = new Set([...table.keys(), ...asked].filter((pid) => !this.rows.has(pid) && !roots.includes(pid)));
     this.alive = alive.size > 0;
     return grew;
+  }
+
+  /**
+   * The children of a member that is not in the table any more. Whoever names it
+   * as the parent but is older had an earlier process of that id for one, and
+   * whoever comes after the first table without it has a later one.
+   */
+  private orphansOf(pid: number, table: ReadonlyMap<number, ProcRow>, children: ReadonlyMap<number, number[]>): number[] {
+    if (table.has(pid) || this.gone.has(pid)) return [];
+    this.gone.add(pid);
+    const born = this.rows.get(pid)?.born ?? 0;
+    return (children.get(pid) ?? []).filter((child) => (table.get(child)?.born || born) >= born);
   }
 }
 
@@ -507,6 +528,7 @@ export class DirectWatcher {
     const candidates = this.withoutEarlier(sockets, roots).filter((socket) => this.isNew(socket));
     const pids = candidates.map((socket) => socket.pid);
     const windows = this.options.platform === "win32";
+    const ended = new Set(pids.filter((pid) => this.family.ended(pid)));
     if (this.family.needsUpdate(pids, roots)) {
       const table = windows ? await readProcessTable("win32") : parsePs(await runTool("ps", ["-axo", "pid=,ppid=,comm="], 2000), "");
       if (table.size === 0) {
@@ -517,7 +539,7 @@ export class DirectWatcher {
       this.leave(table, roots);
     }
     this.looks += 1;
-    const ours = candidates.filter((socket) => this.family.has(socket.pid, roots));
+    const ours = candidates.filter(({ pid }) => this.family.has(pid, roots) && !(ended.has(pid) && this.family.ended(pid)));
     if (ours.length === 0) return;
     // Command lines cost more to read, and only serve to name what was found. On Windows they are in the list already.
     const table = windows ? this.family.rows : this.options.attribution ? await readProcessTable("darwin") : new Map<number, ProcRow>();

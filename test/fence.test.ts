@@ -146,6 +146,7 @@ test("the kernel's counters and its list of UDP sockets are read", () => {
   assert.equal(findUdpInode(udp, 0xb52c), "26371");
   assert.equal(findUdpInode(udp, 53), undefined);
   assert.equal(findUdpInode(udp + udp.replace("26371", "26372"), 0xb52c), undefined, "two sockets on one port: it could be either");
+  assert.equal(findUdpInode(udp + udp, 0xb52c), "26371", "a line comes twice when another socket is opened while the list is read");
 });
 
 linuxOnly("--enforce: what does not go through earwig is refused, and the report names lookups and counts the rest", async () => {

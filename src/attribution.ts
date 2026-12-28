@@ -359,11 +359,11 @@ export function findSocketInode(procNetTcp: string, clientPort: number, proxyPor
 
 /** Undefined when several UDP sockets share the port, as it could be any of them. */
 export function findUdpInode(procNetUdp: string, port: number): string | undefined {
-  const found = procNetUdp.split("\n").flatMap((line) => {
+  const found = new Set(procNetUdp.split("\n").flatMap((line) => {
     const [, local, , , , , , , , inode] = line.trim().split(/\s+/);
     return local && inode && inode !== "0" && parseInt(local.slice(local.lastIndexOf(":") + 1), 16) === port ? [inode] : [];
-  });
-  return found.length === 1 ? found[0] : undefined;
+  }));
+  return found.size === 1 ? [...found][0] : undefined;
 }
 
 /** Runs at most `limit` tasks at a time, so a busy machine is not hit with thousands of reads at once. */

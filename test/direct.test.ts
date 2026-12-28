@@ -458,8 +458,8 @@ test("a session that has ended is not looked at any more, but what it has left r
     await ended;
     await new Promise((resolve) => setTimeout(resolve, ProcessFamily.REFRESH_MS + 300));
     writeFileSync(cue, "");
-    await until(() => events.length === 1);
-    assert.equal(events[0]?.port, outside.port);
+    await until(() => events.length > 0);
+    assert.deepEqual(events.map(({ port }) => port), [outside.port], JSON.stringify(events));
     await outside.close();
     // Now nobody is left, whose numbers will be somebody else's one day.
     const looked = async () => {

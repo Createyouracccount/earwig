@@ -1,6 +1,6 @@
 {
   "name": "earwig",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "See every host your coding agent talks to. A local, zero-dependency egress monitor and lockfile for Claude Code, Codex and any other CLI agent.",
   "license": "MIT",
   "repository": {

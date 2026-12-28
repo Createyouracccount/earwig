@@ -270,11 +270,12 @@ test("what goes around earwig in a session it did not start is found, but not wh
   const servers = Object.fromEntries(await Promise.all(["own", "tool", "own2", "tool2", "after"].map(async (name) => [name, await startEchoServer()] as const)));
   const port = (name: string) => servers[name]?.port as number;
   // A program by the name of claude that connects when it is told to, by itself or in a child that runs from the start.
+  // The child is started by the path of node: on Windows, `process.execPath` in the copy is claude.exe, and a claude is a session of its own.
   const bin = join(folder, process.platform === "win32" ? "claude.exe" : "claude");
   if (process.platform === "win32") copyFileSync(process.execPath, bin);
   else symlinkSync(process.execPath, bin);
   const dial = `const net = require("net"); process.on("disconnect", () => process.exit()); process.on("message", ({ to, proxy, child }) => { if (child) return tool.send({ to, proxy }); const s = net.connect(proxy ?? to, "127.0.0.1", () => { if (proxy) s.write("CONNECT 127.0.0.1:" + to + " HTTP/1.1\\r\\n\\r\\n"); }); s.on("error", () => {}); });`;
-  const tool = `const tool = require("child_process").spawn(process.execPath, ["-e", ${JSON.stringify(dial)}], { stdio: ["ignore", "ignore", "inherit", "ipc"] });`;
+  const tool = `const tool = require("child_process").spawn(${JSON.stringify(process.execPath)}, ["-e", ${JSON.stringify(dial)}], { stdio: ["ignore", "ignore", "inherit", "ipc"] });`;
   const claude = spawn(bin, ["-e", tool + dial], { stdio: ["ignore", "ignore", "inherit", "ipc"], env: { ...process.env, ...NO_PROXIES } });
   const events: SessionEvent[] = [];
   const direct = () => events.flatMap((event) => (event.type === "direct" ? [[event.port, event.proc?.chain[0], event.proc?.chain.length]] : []));

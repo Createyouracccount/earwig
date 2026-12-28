@@ -137,6 +137,31 @@ test("Windows: a process whose parent has ended still belongs to the command", (
   assert.deepEqual([...elsewhere.rows.keys()], [10, 11], "elsewhere such an id says nothing");
 });
 
+test("on Windows, whoever gets the number of a process that has ended is not taken for it, nor are its children", () => {
+  const born = (pid: number, ppid: number, at: number): [number, ProcRow] => [pid, { pid, ppid, exe: "x", args: [], born: at }];
+  const seen = (now: () => number) => {
+    const family = new ProcessFamily(now, true);
+    family.update(new Map([born(10, 1, 100), born(11, 10, 110), born(20, 0, 50)]), [10], 999);
+    return family;
+  };
+  const family = seen(() => 0);
+  assert.equal(family.needsUpdate([11], [10]), true, "a member that connects may be somebody else by now");
+  assert.equal(family.needsUpdate([], [10]), false);
+
+  // 10 has ended. 11 is its child; 20 is older than 10, so its parent was an earlier process of that number.
+  family.update(new Map([born(11, 10, 110), born(20, 10, 50)]), [10], 999);
+  assert.deepEqual([10, 11, 20].map((pid) => family.has(pid, [10])), [true, true, false]);
+  // Another process was 10 for a moment, too short to be seen, and has left 12 behind.
+  family.update(new Map([born(11, 10, 110), born(12, 10, 300)]), [10], 999);
+  assert.deepEqual([11, 12].map((pid) => family.has(pid, [10])), [true, false]);
+
+  // Only a running process owns a connection there.
+  assert.equal(family.ended(10), true, "a connection of 10 is not the member's any more");
+  assert.equal(family.ended(11), false);
+  family.update(new Map([born(10, 11, 400), born(11, 10, 110)]), [10], 999);
+  assert.deepEqual([family.has(10, [10]), family.ended(10)], [true, false], "the next 10 is a member in its own right");
+});
+
 test("Windows: a file is recognised however its path is written", () => {
   const is = (text: string, cwd?: string) => namesFile(text, "C:\\Users\\x\\My Files\\a.txt", cwd, "C:\\Users\\x");
   for (const text of ["type C:\\Users\\x\\My Files\\a.txt", "cat 'c:/users/X/My Files/A.TXT'", "cat /c/Users/x/My\\ Files/a.txt", "cat ~/My\\ Files/a.txt", "open file:///C:/Users/x/My Files/a.txt"]) assert.equal(is(text), "path", text);

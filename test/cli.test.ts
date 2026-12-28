@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { loadBundledOptOuts } from "../src/catalog.js";
 import { listSessionIds, resolveSessionFile } from "../src/store.js";
 import { buildProxyEnv, noProxyMatches, upstreamsFromEnv } from "../src/run.js";
-import { closedPort, startHttpOrigin, tempDir } from "./helpers.js";
+import { closedPort, startHttpOrigin, tempDir, unixOnly } from "./helpers.js";
 
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url));
 const hasCurl = spawnSync("curl", ["--version"]).status === 0;
@@ -250,14 +250,14 @@ test("--optout telemetry sets the switches for the command and says where they d
   assert.equal((await earwig(["-q", ...print], { home, env })).stdout.trim(), ",0", "nothing is set unasked");
   const off = await earwig(["-q", "--optout", "telemetry", ...print], { home, env });
   assert.equal(off.stdout.trim(), "1,1");
-  assert.equal(off.stderr, "");
+  assert.doesNotMatch(off.stderr, /earwig/, "Node.js 22 has a warning of its own there");
   assert.deepEqual((JSON.parse((await earwig(["report", "--json"], { home })).stdout) as { optedOut?: string[] }).optedOut, ["telemetry"]);
   const other = await earwig(["--optout=updates", ...print], { home });
   assert.equal(other.code, 2);
   assert.match(other.stderr, /--optout updates: telemetry is the only thing/);
 });
 
-test("--optout telemetry says what it takes along in Claude Code, and that Codex does not go by it", { skip: process.platform === "win32" }, async () => {
+unixOnly("--optout telemetry says what it takes along in Claude Code, and that Codex does not go by it", async () => {
   const home = tempDir();
   for (const name of ["claude", "codex", "gh"]) writeFileSync(join(home, name), "#!/bin/sh\n", { mode: 0o755 });
   const said = async (name: string) => (await earwig(["-q", "--optout", "telemetry", "--", join(home, name)], { home })).stderr;

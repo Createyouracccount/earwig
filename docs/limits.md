@@ -17,7 +17,7 @@ Checked on macOS, on 24 and 26 December 2026:
 | Claude Code 2.1.346, Codex CLI 0.179.0, OpenCode 1.19.6 | An agent CLI that switches proxies off in its code |
 | Gemini CLI 0.74.1 (only its first two connections were seen, without a valid key) | `ssh`, and `git` over SSH |
 | `curl`, `git` over HTTPS, `gh`, `npm`, `pip` | Docker image pulls (the daemon makes them) |
-| Node.js `fetch` and `https` on Node 22.21+ and 24.5+ | The same on older versions of Node.js |
+| Node.js `fetch` and `https` on Node 22.21+ and 24.5+ (Node 22 then prints that `EnvHttpProxyAgent` is experimental) | The same on older versions of Node.js |
 | Python `urllib`, `requests`, `httpx`, and the `openai` and `anthropic` packages | Python `aiohttp`, unless the program passes `trust_env=True` |
 | | DNS lookups, raw sockets, QUIC |
 
