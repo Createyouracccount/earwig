@@ -1,0 +1,44 @@
+name: CI
+
+# Once for a push: a branch is checked through its pull request, `main` on its
+# own. A run that a newer push has replaced is stopped, so that many small
+# commits do not queue up.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every supported Node on Linux; one job each for macOS and Windows,
+        # where finding processes and connections is implemented separately.
+        os: [ubuntu-latest]
+        node: [20, 22, 24]
+        include:
+          - os: macos-latest
+            node: 24
+          - os: windows-latest
+            node: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm run verify
+      # What earwig costs against a direct connection; fails over the budgets in scripts/bench.mjs.
+      - name: Performance budget
+        run: node scripts/bench.mjs --quick --check

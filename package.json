@@ -1,0 +1,53 @@
+{
+  "name": "earwig",
+  "version": "0.1.0",
+  "description": "See every host your coding agent talks to. A local, zero-dependency egress monitor and lockfile for Claude Code, Codex and any other CLI agent.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Createyouracccount/earwig.git"
+  },
+  "homepage": "https://github.com/Createyouracccount/earwig#readme",
+  "bugs": {
+    "url": "https://github.com/Createyouracccount/earwig/issues"
+  },
+  "type": "module",
+  "bin": {
+    "earwig": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "catalog",
+    "fence",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test --test-force-exit --test-timeout=60000 --test-reporter=spec dist/test/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "verify": "node scripts/verify.mjs",
+    "bench": "npm run build && node scripts/bench.mjs"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "egress",
+    "proxy",
+    "privacy",
+    "telemetry",
+    "security",
+    "mcp",
+    "lockfile",
+    "cli"
+  ],
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.7.0"
+  }
+}
