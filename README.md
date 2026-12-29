@@ -2,7 +2,7 @@
 
 **See every host your coding agent talks to, stop what you do not want, and trace which of your files the model was given.**
 
-Put `earwig` in front of Claude Code, Codex or any other command. When it exits you get the list of servers that it, its MCP servers and its shell commands connected to, how many bytes each one sent, and which process opened the connection.
+Put `earwig` in front of Claude Code, Codex or any other command. When it exits you get the list of servers that it, its MCP servers and its shell commands connected to, how many bytes each one sent, and which process opened the connection. Try it with `npx earwig claude`.
 
 | You want to know | Type |
 |---|---|
@@ -59,19 +59,14 @@ Your setup will produce different numbers. That is the reason to run it.
 
 Needs Node.js 20 or later, on macOS, Linux or Windows. No runtime dependencies, no certificate, no account.
 
-earwig is not on npm yet. Run it straight from this repository:
-
 ```bash
-npx --allow-git=root github:Createyouracccount/earwig claude
+npx earwig claude
 ```
 
-(npm before version 12 does not need `--allow-git=root`.) Without an install, write all of `npx --allow-git=root github:Createyouracccount/earwig` wherever this page says `earwig`. Or install it from a clone, which gives you the command:
+That runs it without installing anything. To have the command `earwig`, as the rest of this page writes it:
 
 ```bash
-git clone https://github.com/Createyouracccount/earwig
-cd earwig
-npm install
-npm link
+npm install -g earwig
 ```
 
 A first run that costs nothing:
