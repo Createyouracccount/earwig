@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- earwig is on npm: `npx earwig claude` runs it, `npm install -g earwig` installs it.
+
 ## 0.1.1
 
 - Windows: a connection of an unrelated program is no longer reported as the command's or the session's. It could happen when that program had got the process id of one that had ended.
